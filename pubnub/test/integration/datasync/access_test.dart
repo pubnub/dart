@@ -169,7 +169,7 @@ void main() {
       var client = await reader((request) => request
         ..add(ResourceType.entity, pattern: '.*', get: true)
         ..addDataSyncProjection(ResourceType.entity,
-            pattern: 'dartcustomer-.*', projection: 'admin'));
+            pattern: '^dartcustomer-.*', projection: 'admin'));
 
       var entity = (await client.dataSync.getEntity(customerId)).entity;
       _expectFields(entity.payload, customerAdminFields);
@@ -206,7 +206,7 @@ void main() {
       var client = await reader((request) => request
         ..add(ResourceType.entity, pattern: '.*', get: true)
         ..addDataSyncProjection(ResourceType.entity,
-            pattern: 'dartcustomer-.*', projection: 'admin'));
+            pattern: '^dartcustomer-.*', projection: 'admin'));
 
       var result = await client.dataSync.getEntities(customerClass,
           filterFast: "customerId == '$customerId'");
@@ -218,7 +218,7 @@ void main() {
       var client = await reader((request) => request
         ..add(ResourceType.entity, pattern: '.*', get: true)
         ..addDataSyncProjection(ResourceType.entity,
-            pattern: 'dartloanquote-.*', projection: 'admin'));
+            pattern: '^dartloanquote-.*', projection: 'admin'));
 
       var entity = (await client.dataSync.getEntity(loanQuoteId)).entity;
       _expectFields(entity.payload, _loanQuoteAdminFields);
