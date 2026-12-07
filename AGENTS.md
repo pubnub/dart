@@ -1,182 +1,98 @@
-# AGENTS.md
+# PubNub Dart SDK
 
-This file provides guidance to AI coding tools working in this repository.
+The `pubnub` package on pub.dev, used by Dart VM, web (dart2js and dart2wasm) and Flutter apps. Consumers depend on its public types and real-time behavior, so small changes can break them. The package root is `pubnub/`. Run `.scripts/*` from the repository root (they find `pubnub/` themselves); run bare `dart` commands in a subshell, `(cd pubnub && dart ...)`, so the working directory does not move.
 
-## Scope
+## Commands
 
-This repository contains the official PubNub Dart SDK. The only package covered by this guidance is `pubnub/`, published to pub.dev as `pubnub`. Run every `dart` command from `pubnub/`.
+- Install: `(cd pubnub && dart pub get)`. Keys for integration tests: copy `.env.example` to `.env` (gitignored) and load it with `set -a; . ./.env; set +a` in the same shell command.
+- Gates: `.scripts/agent-check.sh --changed`. It does nothing when no Dart file under `pubnub/` is uncommitted; otherwise it runs package-wide `dart analyze --fatal-warnings lib`, the `lib/` format check, analyzer errors in `test/` and `example/`, test-discovery rules for changed tests, and a scan for real-looking PubNub keys. It cannot see committed work, so use `--all` to check a whole branch.
+- One test file: `.scripts/agent-test.sh test/unit/dx/publish_test.dart [--name '<regex>']`
+- Unit preset (no keys, no network): `.scripts/agent-test.sh unit`
+- Integration preset (live): `.scripts/agent-test.sh integration`. Returns BLOCKED without the `DS_*` keys.
+- Browser (live, needs Chrome): `.scripts/agent-test.sh web`. Run it when platform-conditional code, `package:web`, `dart:js_interop` or number parsing changed.
+- Package check: `(cd pubnub && dart pub publish --dry-run)`, when pubspec, exports or package layout changed.
+- Harness check: `.scripts/check-agent-docs.sh`.
+- CI (`.github/workflows/run-tests.yml`) runs analyze and format on `lib/`, then the unit and integration presets.
+- Read logs with `grep` or `tail`, never in full.
+- Never run `build_runner` (no such dependency), `dart fix --apply`, or a real `dart pub publish`.
 
-Prefer guidance in this file over assumptions from source layout alone. If repository structure and this file disagree, update this file as part of the change.
+## Layout
 
-## How to Work
+- `pubnub/lib/pubnub.dart`, `crypto.dart`, `logging.dart`, `networking.dart`: consumer libraries. Public API is what their `show` lists export, plus every public member of `PubNub` and its mixins, because `pubnub.dart` exports `src/default.dart` whole.
+- `pubnub/lib/core.dart`: internal `@nodoc` barrel that `lib/src/` imports. Not consumer API.
+- `pubnub/lib/src/`: implementation. Areas: `core/`, `dx/` (REST features), `subscribe/`, `crypto/`, `networking/`, `parser/`, `logging/`. `default.dart` holds `PubNub`.
+- `pubnub/test/unit/` mirrors the `lib/src/` areas and uses `FakeNetworkingModule`. `pubnub/test/integration/` makes live requests and is tagged.
+- `pubnub/example/`: runnable programs, plus snippet files whose `// snippet.<name>` regions are extracted into docs.
+- `pubnub/doc/`: category pages. Migration guides go in a `migration/` folder under `pubnub/doc/` (none exist yet).
+- Module guides for each `lib/src` area: `.agents/skills/sdk-architecture/modules/`.
 
-- Follow the nearest peer in the same feature area before inventing structure. Feature methods take positional and named arguments and return a `Future` of a `Result`; there are no builders.
-- Take paths, query names, content types, and status semantics from the task or from the peer. Never invent them.
-- Keep changes scoped. Do not reformat or refactor unrelated endpoints.
-- Integration tests read the environment variables listed under Testing.
-- Objects (App Context: `pubnub.objects`, `v2/objects/...`) and DataSync (`pubnub.dataSync`, `v1/datasync/subkeys/...`) are different APIs, although both have users, channels, and memberships. Do not mix their paths, types, or PAM scopes. Tests named `app_context_*` cover Objects.
+## Conventions that differ from the defaults
 
-## Public Surface
+- Methods take positional and named arguments and return a `Future` of a `Result`. There are no builders. Consumers call `pubnub.publish(...)`, or façades such as `pubnub.dataSync.createEntity(...)`.
+- Validate arguments with `Ensure` before any work (failures are `InvariantException`). Throw only `PubNubException` subclasses from public API.
+- Timetokens are `Timetoken` (wraps `BigInt`), never `int`. Integers above 2^53 lose precision on the web.
+- Platform code uses a conditional export with `stub`, `io` and `web` variants. Platform-neutral code imports none of the platform libraries listed in [networking](.agents/skills/sdk-architecture/modules/networking.md).
+- JSON mapping is hand-written (`fromJson` / `toJson`). No code generation.
+- There is no event engine, heartbeat timer or subscription status stream. Do not port those designs from other PubNub SDKs.
+- Per-keyset feature state goes in `Keyset.settings` extensions, not new `Keyset` fields.
+- Objects (`v2/objects/...`, `pubnub.objects`) and DataSync (`v1/datasync/subkeys/...`, `pubnub.dataSync`) are different APIs. Never mix their paths, types or PAM scopes.
+- The SDK floor is `environment: sdk: '>=3.2.0 <4.0.0'`. Do not use newer language features or SDK APIs.
+- Never document or extend AES-GCM encryption, the v2 `grant` API (callable, but undocumented), or `@nodoc` symbols.
 
-- The primary public entry point is `PubNub` in `pubnub/lib/src/default.dart`.
-- Client configuration is provided through `Keyset` (`pubnub/lib/src/core/keyset/keyset.dart`) and the optional modules passed to the `PubNub` constructor.
-- Consumers import these libraries:
-  - `package:pubnub/pubnub.dart`: the main library.
-  - `package:pubnub/crypto.dart`, `package:pubnub/logging.dart`, `package:pubnub/networking.dart`: opt-in module libraries.
-- `package:pubnub/core.dart` is the internal `@nodoc` barrel that `lib/src/` imports. It is not consumer API.
-- A symbol is public API only when one of the consumer libraries above exports it, almost always with an explicit `show` list. Everything else under `lib/src/` is implementation, even when it is not `_`-private.
+## Boundaries
 
-## Architecture
+- **Always** end a task with four fields: breaking change (yes, no or uncertain, with evidence); behavior change, however small; validation actually run versus skipped, with exact commands; customer impact. A skipped or zero-test run is not a pass.
+- **Always** update this file or the affected skill in the same change when a command, path, prerequisite or hook changes. Hooks and tool settings are protected from agent edits: propose the change and let a maintainer apply it.
+- **Always** run one test or build command at a time.
+- **Ask first:** public signature, export or `show`-list changes; new or widened production dependencies; live-key or browser suites; wire-format or endpoint-path changes without a supplied spec; lint configuration changes; edits outside the task's scope.
+- **Never** (the guard that backs each rule is in brackets; guards are best-effort, not a security boundary):
+  - Hand-edit release-managed files; the list is in [sdk-release](.agents/skills/sdk-release/SKILL.md). [`protect-files.sh` blocks `.pubnub.yml` and `pubnub/CHANGELOG.md` for Claude Code edits.]
+  - Commit or print keys and secrets. [`protect-files.sh` blocks edits to `.env` files; `agent-check.sh` flags real-looking PubNub keys in changed files. No CI secret scan exists.]
+  - Force-push, `--no-verify` or `git commit -n`. [`command-policy.sh`. No local git hooks are installed yet, so the hook rules are pre-emptive.]
+  - Add `// ignore:` comments to silence the analyzer, except `deprecated_member_use_from_same_package` on the SDK's own deprecated API.
+  - Finish with failing gates.
 
-```text
-PubNub (src/default.dart)
-  ├─ feature mixins and façades ── src/dx/        publish, signal, presence, pam, push, files, objects, datasync, ...
-  ├─ real-time subscribe ───────── src/subscribe/ Manager → SubscribeLoop → Subscription / SubscriptionEvent
-  └─ Core (src/core/)              keysets + module contracts + supervisor + logging primitives
-        ├─ INetworkingModule ──── src/networking/  dart:io (HTTP/1.1 + HTTP/2) or browser XHR (JS and WASM)
-        ├─ IParserModule ──────── src/parser/      JSON/XML, BigInt-safe on web
-        ├─ ICryptoModule ──────── src/crypto/      CryptoModule + cryptors, PNED header
-        └─ SupervisorModule ───── src/core/supervisor/  Fiber, diagnostics, strategies, signals
-```
+## Task loop
 
-Read the module guide before editing a module. These guides hold the architecture, invariants, and extension steps for their directory:
+1. Pick one skill, using the index below.
+2. Load the module guide the change touches ([sdk-architecture](.agents/skills/sdk-architecture/SKILL.md)). Before any `pubnub/lib/` edit, read [coding-standards](.agents/skills/sdk-architecture/coding-standards.md).
+3. Make the smallest change. Copy the nearest peer in the same area.
+4. Gate: `.scripts/agent-check.sh --changed`, then the narrowest `.scripts/agent-test.sh`. Repeat until both pass, or until a prerequisite is BLOCKED and you report it.
+5. Review your own diff with [sdk-review](.agents/skills/sdk-review/SKILL.md) (target: the current branch) before you report it. Revert unrelated changes.
+6. Report with the four fields and the exact commands run.
 
-| Module | Guide |
-| --- | --- |
-| Core contracts, keysets, exceptions, supervisor, logging | `pubnub/lib/src/core/AGENTS.md` |
-| Feature layer and the endpoint pattern | `pubnub/lib/src/dx/AGENTS.md` |
-| DataSync | `pubnub/lib/src/dx/datasync/AGENTS.md` |
-| Subscribe loop, subscriptions, events | `pubnub/lib/src/subscribe/AGENTS.md` |
-| Crypto module and cryptors | `pubnub/lib/src/crypto/AGENTS.md` |
-| Networking, platform-conditional code, HTTP/2 | `pubnub/lib/src/networking/AGENTS.md` |
+Mechanical work (running suites, triaging logs, dependency listings) can go to a smaller, cheaper model that returns only a summary. Keep design, debugging and review on the main model.
 
-## Coding Standards
+## Skills
 
-Read and follow `CODING_STANDARDS.md` before writing or changing production Dart library code. It is the only place for production code quality and style rules. This file does not restate them.
+Open only the skill the task needs. Claude Code does not register these as skills; this index is how a task reaches them.
 
-## Dependencies and Platforms
+- [sdk-architecture](.agents/skills/sdk-architecture/SKILL.md): before any work in `pubnub/lib/`. Routes to the module guide and coding standards.
+- [sdk-feature](.agents/skills/sdk-feature/SKILL.md): add an endpoint, parameter or public API. Not for restructuring (sdk-refactor).
+- [sdk-debug](.agents/skills/sdk-debug/SKILL.md): a bug, regression, customer report or flaky SDK behavior. Not for a test that is wrong by itself (sdk-test).
+- [sdk-refactor](.agents/skills/sdk-refactor/SKILL.md): restructure with no behavior change.
+- [sdk-test](.agents/skills/sdk-test/SKILL.md): write, fix or review tests, or a test the runner does not discover. Not for SDK bugs (sdk-debug).
+- [sdk-review](.agents/skills/sdk-review/SKILL.md): read-only review of a PR or branch, including self-review in step 5. Not for writing PR text (sdk-release).
+- [sdk-docs](.agents/skills/sdk-docs/SKILL.md): dartdoc on public API.
+- [sdk-migration](.agents/skills/sdk-migration/SKILL.md): a major-version migration guide.
+- [sdk-deps](.agents/skills/sdk-deps/SKILL.md): add, upgrade or audit dependency constraints. Not the package's own version (release-managed).
+- [sdk-release](.agents/skills/sdk-release/SKILL.md): PR title and body for the release bot, opening a PR. Does not bump versions or cut releases.
 
-- Dart SDK constraint: `>=3.2.0 <4.0.0` (`pubnub/pubspec.yaml`). Do not use language features or SDK APIs newer than the lower bound.
-- The package runs on the Dart VM, on the web compiled with dart2js and dart2wasm, and inside Flutter apps. Platform-neutral code must compile on all of them; see `pubnub/lib/src/networking/AGENTS.md`.
-- Do not add, remove, or widen production dependencies without the user's approval. Prefer the SDK and the existing dependencies.
-- Test-only dependencies are `test` and `intl`. Do not add mocking or code-generation packages.
-- `pubspec.lock` is gitignored, as is conventional for a library package.
-- Lints come from `package:pedantic` through `pubnub/analysis_options.yaml`. Do not change the lint configuration unless the task is about it.
+## Hooks
 
-## Testing
+`.agents/hooks/` holds tool-neutral guards; `.claude/settings.json` and `.cursor/hooks.json` only wire them. Hooks do not run tests and do not replace the gates.
 
-To write, change, or review a unit or integration test, use the `dart-test-writer` skill (`.agents/skills/dart-test-writer/SKILL.md`). It is the only place for test code rules and the test-writing procedure.
+- `protect-files.sh`: before a Claude Code edit, refuses release-managed, secret, hook and tool-config files.
+- `command-policy.sh`: before a shell command, refuses force-push, skipped git hooks, `build_runner`, real publish and `dart fix --apply`.
+- `post-edit.sh`: after an edit, formats the Dart file (so do not run `dart format` by hand) and, in Claude Code, reports analyzer findings, discovery problems and real-looking keys in that file.
 
-`pubnub/dart_test.yaml` defines the `unit` and `integration` presets and the `integration` tag (timeout 1m).
+## Known gaps
 
-### Unit Tests (`pubnub/test/unit/`)
-
-- One `*_test.dart` file per feature, mirroring `lib/src/` areas (`core/`, `crypto/`, `dx/`, `logging/`, `net/`, `parser/`, `subscribe/`).
-- No real network. `FakeNetworkingModule` in `test/unit/net/fake_net.dart` serves queued `when(...).then(...)` mocks.
-- Fixtures are `part of` files under `fixtures/` next to the test that owns them.
-
-### Integration Tests (`pubnub/test/integration/`)
-
-- Make real requests to PubNub. Each file starts with `@TestOn('vm')` and `@Tags(['integration'])`; untagged files never run in the `integration` preset.
-- Keys come from environment variables: `SDK_PUB_KEY`, `SDK_SUB_KEY`, `SDK_PAM_PUB_KEY`, `SDK_PAM_SUB_KEY`, `SDK_PAM_SEC_KEY`, `DS_PUBLISH_KEY`, `DS_SUBSCRIBE_KEY`, `DS_SECRET_KEY`. Never commit keys.
-- The DataSync and PAM token suites have no fallback keys and fail, rather than skip, without the `DS_*` variables. Do not add skips, and never report them as passing when the keys were absent.
-- `test/integration/web_compatibility_test.dart` is `@TestOn('browser')` and only runs when a browser platform is requested explicitly.
-
-### Validation
-
-Use the smallest relevant validation step first. CI (`.github/workflows/run-tests.yml`) runs the `scripts:` in `pubspec.yaml` through `derry`; the raw commands below are equivalent and do not need `derry` installed.
-
-```bash
-dart pub get
-dart analyze --fatal-warnings lib                       # CI gate: derry validate analysis
-dart format -o none --set-exit-if-changed lib           # CI gate: derry validate formatting
-dart analyze test example                               # no errors; add no new warnings
-dart test test/unit/dx/publish_test.dart                # one file; add --name '<description>' for one test
-dart test -P unit                                       # derry test unit
-dart test -P integration                                # derry test integration; needs the keys above; asks for permission
-dart test -p chrome test/integration/web_compatibility_test.dart   # web- or WASM-sensitive changes; needs Chrome and network
-dart pub publish --dry-run                              # pubspec, export, or package layout changes
-```
-
-- `test/` and `example/` carry pre-existing analyzer warnings and infos that CI does not gate. Do not add new ones, and do not mass-fix unrelated ones.
-- Run the browser test when you change platform-conditional code, `package:web` / `dart:js_interop` usage, or number parsing.
-- Do not run `build_runner`. The package has no `build.yaml` and no `build_runner` dependency (see Known Gaps).
-
-### Before Completing a Task
-
-1. Inspect the diff for unrelated changes, and revert them.
-2. Run the narrowest relevant test file, then its preset when shared code changed.
-3. Run the two CI gates when `pubnub/lib/` changed.
-4. Report exactly which validation commands ran and whether they passed.
-5. Never claim a test passed if it was not run. Say so when a suite was skipped for missing keys, a browser, or network access.
-
-## Documentation Comments
-
-To write, change, or review dartdoc comments on public API, use the `dart-doc-author` skill (`.agents/skills/dart-doc-author/SKILL.md`). It is the only place for dartdoc comment rules.
-
-## Documentation Snippets
-
-`pubnub/example/access_manager.dart` and `pubnub/example/datasync.dart` are snippet collections that documentation tooling extracts. The other files in `pubnub/example/` are runnable example programs; keep them runnable.
-
-- Every region between `// snippet.<name>` and `// snippet.end` is pulled into the docs. Keep each marker alone on its line, keep each region self-contained, and preserve existing snippet names.
-- Use only released public API imported from `package:pubnub/pubnub.dart`, and the shared top-level `demo` client declared at the top of the file. Follow the closest snippet in the same file.
-- Each snippet is a top-level function. The file must compile as a whole: validate with `dart analyze example/<file>.dart`.
-- Add snippets for new public API in the file for its area; create a new `example/<area>.dart` with the same header comment when none exists.
-
-## Migration Guides
-
-To draft or review a major-version migration guide, use the `dart-migration-guide-writer` skill (`.agents/skills/dart-migration-guide-writer/SKILL.md`). It is the only place for migration guide scope, evidence, and writing rules.
-
-## Code Review
-
-To review a PR or the current branch as a merge gate, use the `dart-pr-review` skill (`.agents/skills/dart-pr-review/SKILL.md`). Prefer it over generic code-review skills in this repository.
-
-## Pull Requests
-
-To write a PR title or PR description, or to open or edit a PR, use the `dart-pr-writer` skill (`.agents/skills/dart-pr-writer/SKILL.md`). It is the only place for PR text rules. Pull requests are squash-merged into `master`, so branch commit messages are free-form.
-
-## Release-Managed Files
-
-The release bot updates these files in the release commit. Never edit them by hand, including for version bumps:
-
-- `.pubnub.yml`
-- `pubnub/CHANGELOG.md`
-- `version:` in `pubnub/pubspec.yaml`
-- `Core.version` in `pubnub/lib/src/core/core.dart`
-- The version reference in `pubnub/README.md`
-
-`version:` in `pubspec.yaml` and `Core.version` must always be identical: the `pnsdk` query parameter and unit-test expectations embed `Core.version`.
-
-## Editing Rules
-
-- The repository has no license or copyright headers in source files. Do not add any.
-- Dart files must be formatted with `dart format` and must not add analyzer diagnostics before a change is complete.
-- Keep existing file names. Some `lib/src/crypto/` files are camelCase; do not rename them. New files are snake_case.
-- Prefer updating tests when changing public behavior.
-- Do not expose unreleased, internal, or not-yet-announced features in documentation, snippets, comments intended for users, or user-facing output.
-- `pubnub/.pubignore` keeps the module guides out of the pub.dev archive. Add any other contributor-only file inside `pubnub/` to it, and confirm with `dart pub publish --dry-run`.
-- If you change repository structure, test locations, presets, or validation commands, update this file and the affected module guide in the same change.
-
-## Known Gaps
-
-Repository facts that surprise agents. Remove an entry when it is fixed.
-
-- `pubnub/test/unit/net/utils.dart` contains tests but never runs, because its name lacks the `_test.dart` suffix.
-- `pubnub/test/integration/app_context/app_context_test.dart` has no `integration` tag, so the `integration` preset skips it.
-- The `pubnub/doc/*.md` category pages are empty. `pubnub/dartdoc_options.yaml` references a missing `doc/DataSync.md`, which makes `dart doc` fail, and an `./examples` path prefix that does not exist.
-- `dart pub publish --dry-run` reports one warning about the pre-release `form_data` dependency. Treat only new warnings as failures.
+- `pubnub/test/unit/net/utils.dart` never runs: its name lacks the `_test.dart` suffix.
+- `pubnub/test/integration/app_context/app_context_test.dart` has no `integration` tag, so the preset skips it.
+- `pubnub/doc/*.md` category pages are empty. `pubnub/dartdoc_options.yaml` references a missing `doc/DataSync.md` (so `dart doc` fails), sets `examplePathPrefix: "./examples"` although the folder is `example/`, and does not configure the `{@category PAM v3}` used in `pubnub/lib/src/dx/_endpoints/pam.dart`.
+- `PublishResult.timetoken`, `SignalResult.timetoken` and `PublishFileMessageResult.timetoken` are `int`, so they lose precision on the web. Changing them is a public signature change.
+- `dart pub publish --dry-run` warns about the pre-release `form_data` dependency. Only new warnings are failures.
 - The library comment in `pubnub/lib/networking.dart` mentions `package:dio`, which is not a dependency.
-- `pubnub/README.md` tells contributors to run `build_runner`. That step is stale: there is no `build.yaml` and no `build_runner` dependency.
-
-## Tooling
-
-The harness supports Claude Code and Cursor. Both read this file and the nested module guides: Claude Code through the `CLAUDE.md` files that import them (`@AGENTS.md`), Cursor natively. Skills live in `.agents/skills/`, which Cursor discovers directly and Claude Code reaches through the `.claude/skills/` symlinks.
-
-Hook scripts live in `.agents/hooks/` and are shared by both tools. Claude Code registers them in `.claude/settings.json`, Cursor in `.cursor/hooks.json`. The scripts detect Cursor through `CURSOR_VERSION`. They are silent on success, report only when the agent must act, and never block on their own failures (missing `dart` or `jq`, packages not fetched, timeouts). They need `bash` and `jq`, so they do not run on Windows without a POSIX shell.
-
-- `run-dart-format-analyze.sh` (Claude Code `PostToolUse`, Cursor `afterFileEdit`): after every Dart edit under `pubnub/`, runs `dart format` on the file. In Claude Code it then runs `dart analyze` on the file and reports every diagnostic for `lib/` files, and only errors and warnings for `test/` and `example/` files. The edit is already applied; re-read the file after a reformat. In Cursor it only formats, because Cursor documents no way for that hook to reach the agent.
-- `check-test-conventions.sh` (Claude Code `PostToolUse`; called by the Cursor stop hook): reports a test file the runner will never pick up: a missing `_test.dart` suffix, an integration test without the `integration` tag, or a unit test that carries it.
-- `run-dart-analyze.sh` (Claude Code `Stop`, Cursor `stop`): when Dart files under `pubnub/lib/`, `pubnub/test/`, or `pubnub/example/` changed, runs the CI analysis and formatting gates on `lib/` and reports analyzer errors in `test/` and `example/` (for example, tests broken by a `lib/` API change). Claude Code receives the findings through exit code 2, Cursor as a follow-up message. It runs at most once per turn and does not run tests.
-- `gate-shell.sh` (Cursor `beforeShellExecution`): denies `build_runner`, and asks before `dart test -P integration`, a bare `dart test`, a `test/integration` directory sweep, or `derry test` without `unit`. Unit runs and single test files are allowed.
-
-Claude Code applies the same command guard through permissions in `.claude/settings.json`. Unit runs (`dart test -P unit`, `dart test test/unit/...`) are pre-approved, other `dart test` runs prompt, and `build_runner` is denied. `dart pub publish` and the bulk rewrite `dart fix --apply` are deliberately not pre-approved.
+- `pubnub/README.md` and the root `README.md` tell contributors to run a code-generation step. That step is stale.
+- No CI secret scan exists.

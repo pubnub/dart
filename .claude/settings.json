@@ -4,42 +4,39 @@
     "pr": ""
   },
   "hooks": {
-    "PostToolUse": [
+    "PreToolUse": [
       {
-        "matcher": "Edit|Write",
+        "matcher": "Edit|Write|MultiEdit|NotebookEdit",
         "hooks": [
-          {
-            "type": "command",
-            "command": "\"$CLAUDE_PROJECT_DIR\"/.agents/hooks/run-dart-format-analyze.sh",
-            "timeout": 60
-          },
-          {
-            "type": "command",
-            "command": "\"$CLAUDE_PROJECT_DIR\"/.agents/hooks/check-test-conventions.sh",
-            "timeout": 10
-          }
+          { "type": "command", "command": "\"$CLAUDE_PROJECT_DIR\"/.agents/hooks/protect-files.sh" }
+        ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          { "type": "command", "command": "\"$CLAUDE_PROJECT_DIR\"/.agents/hooks/command-policy.sh" }
         ]
       }
     ],
-    "Stop": [
+    "PostToolUse": [
       {
+        "matcher": "Edit|Write|MultiEdit",
         "hooks": [
-          {
-            "type": "command",
-            "command": "\"$CLAUDE_PROJECT_DIR\"/.agents/hooks/run-dart-analyze.sh",
-            "timeout": 300
-          }
+          { "type": "command", "command": "\"$CLAUDE_PROJECT_DIR\"/.agents/hooks/post-edit.sh", "timeout": 60 }
         ]
       }
     ]
   },
   "permissions": {
     "allow": [
+      "Bash(.scripts/agent-check.sh:*)",
+      "Bash(.scripts/agent-test.sh unit)",
+      "Bash(.scripts/agent-test.sh test/unit/:*)",
+      "Bash(.scripts/agent-test.sh pubnub/test/unit/:*)",
+      "Bash(.scripts/check-agent-docs.sh)",
       "Bash(dart analyze:*)",
       "Bash(dart format:*)",
       "Bash(dart test -P unit:*)",
-      "Bash(dart test test/unit:*)",
-      "Bash(dart run test -P unit:*)",
       "Bash(dart pub get)",
       "Bash(dart pub deps:*)",
       "Bash(dart pub outdated:*)",
@@ -49,13 +46,18 @@
       "Bash(dart doc --dry-run:*)",
       "Bash(dart --version)",
       "Bash(dart info)",
+      "Bash(git status:*)",
+      "Bash(git diff:*)",
+      "Bash(git log:*)",
+      "Bash(grep:*)",
+      "Bash(tail:*)",
       "Bash(ls:*)",
-      "Bash(which:*)",
-      "Bash(man:*)"
+      "Bash(which:*)"
     ],
     "deny": [
       "Bash(dart run build_runner:*)",
-      "Bash(dart pub run build_runner:*)"
+      "Bash(dart pub run build_runner:*)",
+      "Read(**/.env)"
     ]
   }
 }
