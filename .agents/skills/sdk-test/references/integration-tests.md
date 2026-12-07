@@ -40,7 +40,7 @@ Never commit real keys or tokens. The DataSync keyset must already provide the c
 
 ## Isolate remote state
 
-- Generate unique channel, group, user, and object identifiers for each test. In DataSync tests use `freshId(prefix)`; the prefix must not contain `_` (DS-0004). Use `runMarker()` to tag the objects one test creates. Elsewhere follow the helper in the same directory, such as `generateTestId()` in `app_context/_utils.dart`.
+- Generate unique channel, group, user, and object identifiers for each test. In DataSync tests use `freshId(prefix)`. Hyphens and underscores are allowed in ids; the prefix must not contain whitespace, commas, colons or asterisks (DS-0004). Use `runMarker()` to tag the objects one test creates. Elsewhere follow the helper in the same directory, such as `generateTestId()` in `app_context/_utils.dart`.
 - Do not rely on execution order or on resources created by another test.
 - Register cleanup as soon as a resource exists. In DataSync tests, `testClient()` returns `(pubnub, cleanup)`, registers `cleanup.run()` and `unsubscribeAll()` with `addTearDown`, and runs removals in reverse. Call `cleanup.add(() => ...)` right after each create. Elsewhere use `addTearDown` or `tearDown` to remove what the test created, then `await pubnub.unsubscribeAll()`.
 - Cleanup may swallow "already removed" errors. The behavior under test must not.

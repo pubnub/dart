@@ -72,6 +72,30 @@ void main() {
           pubnub.dataSync.getEntity(id), throwsDataSync('DS-0100'));
     });
 
+    test('set creates an absent entity', () async {
+      var id = freshId('dartcustomer');
+      var created = (await pubnub.dataSync.setEntity(
+              id,
+              EntityUpdate(
+                  className: customerClass,
+                  classVersion: classVersion,
+                  classLevel: ClassLevel.subKey,
+                  ttl: 86400,
+                  status: 'active',
+                  payload: customerPayload(id))))
+          .entity;
+      cleanup.add(() => pubnub.dataSync.removeEntity(id));
+
+      expect(created.id, equals(id));
+      expect(created.entityClass, equals(customerClass));
+      expect(created.entityClassVersion, equals(classVersion));
+      expect(created.entityClassLevel, equals('SubKey'));
+      expect(created.status, equals('active'));
+      expect(created.payload, equals(customerPayload(id)));
+      expect(created.eTag, isNotEmpty);
+      expect(created.expiresAt, isNotNull);
+    });
+
     test('create without an id returns a server generated id', () async {
       var result = await pubnub.dataSync.createEntity(EntityInput(
           className: customerClass,
@@ -239,13 +263,13 @@ void main() {
   });
 
   group('DataSync [entity] service errors', () {
-    test('an id with an underscore is rejected with DS-0004', () async {
+    test('an id with a comma is rejected with DS-0004', () async {
       await expectLater(
           pubnub.dataSync.createEntity(EntityInput(
-              id: 'dart_customer',
+              id: 'dart,customer',
               className: customerClass,
               classVersion: classVersion,
-              payload: customerPayload('dart_customer'))),
+              payload: customerPayload('dart,customer'))),
           throwsDataSync('DS-0004'));
     });
 

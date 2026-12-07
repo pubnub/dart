@@ -10,7 +10,7 @@ import 'package:test/test.dart';
 // `DartLoanQuote` entity classes, the `DartREQUESTED_BY` relationship class
 // and the global User, Channel and Membership classes.
 final publishKey = Platform.environment['DS_PUBLISH_KEY'];
-final subscribeKey = Platform.environment['DS_SUBSCRIBE_KEY']??'';
+final subscribeKey = Platform.environment['DS_SUBSCRIBE_KEY'] ?? '';
 final secretKey = Platform.environment['DS_SECRET_KEY'];
 
 const classVersion = 1;
@@ -28,8 +28,9 @@ final _random = Random();
 /// concurrently against the same keyset apart.
 int _randomSuffix() => 100000 + _random.nextInt(900000);
 
-/// Identifier made of [prefix] and a 6 digit random number. The service
-/// rejects `_` in ids (DS-0004), so prefixes must not contain it.
+/// Identifier made of [prefix] and a 6 digit random number. Hyphens and
+/// underscores are allowed. The service rejects whitespace, commas, colons
+/// and asterisks in ids (DS-0004), so prefixes must not contain them.
 String freshId(String prefix) => '$prefix-${_randomSuffix()}';
 
 /// Single token value used to find the objects created by one test.

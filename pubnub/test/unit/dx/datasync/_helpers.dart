@@ -48,9 +48,12 @@ Map<String, List<String>> header(String name, String value) => {
     };
 
 /// Headers expected by [when] for a body carrying request.
-Map<String, List<String>> contentType(String type, {String? ifMatch}) => {
+Map<String, List<String>> contentType(String type,
+        {String? ifMatch, String? ifNoneMatch}) =>
+    {
       'Content-Type': [type],
       if (ifMatch != null) 'If-Match': [ifMatch],
+      if (ifNoneMatch != null) 'If-None-Match': [ifNoneMatch],
     };
 
 PubNub newClient({String? authKey}) => PubNub(

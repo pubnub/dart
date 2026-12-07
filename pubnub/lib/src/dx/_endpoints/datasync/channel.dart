@@ -179,15 +179,17 @@ class SetChannelParams extends Parameters {
   String channelId;
   String channel;
   String? ifMatchesEtag;
+  String? ifNoneMatch;
 
   SetChannelParams(this.keyset, this.channelId, this.channel,
-      {this.ifMatchesEtag});
+      {this.ifMatchesEtag, this.ifNoneMatch});
 
   Map<String, dynamic> toJson() {
     return {
       'channelId': channelId,
       'channel': channel,
       'ifMatchesEtag': ifMatchesEtag,
+      'ifNoneMatch': ifNoneMatch,
     };
   }
 
@@ -199,6 +201,7 @@ class SetChannelParams extends Parameters {
         headers: {
           'Content-Type': _channelContentType,
           if (ifMatchesEtag?.isNotEmpty ?? false) 'If-Match': ifMatchesEtag!,
+          if (ifNoneMatch?.isNotEmpty ?? false) 'If-None-Match': ifNoneMatch!,
         });
   }
 }
@@ -210,7 +213,7 @@ class SetChannelParams extends Parameters {
 class SetChannelResult extends Result {
   final ChannelRecord _channel;
 
-  /// Channel after the replacement.
+  /// Committed channel, whether the server created it or replaced it.
   ChannelRecord get channel => _channel;
 
   SetChannelResult._(this._channel);

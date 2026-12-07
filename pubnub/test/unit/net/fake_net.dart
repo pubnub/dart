@@ -56,7 +56,7 @@ class FakeRequestHandler extends IRequestHandler {
           doesBodyMatch &&
           doesUriMatch &&
           doesHeadersMatch) {
-        if (![200, 204].contains(mock.response.statusCode)) {
+        if (mock.response.statusCode < 200 || mock.response.statusCode > 299) {
           throw RequestFailureException(mock.response,
               statusCode: mock.response.statusCode);
         } else {

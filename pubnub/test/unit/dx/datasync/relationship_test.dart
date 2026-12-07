@@ -135,13 +135,12 @@ void main() {
     var id = 'requested-by-1';
     var payload = {'linkedAt': '2026-09-01T00:00:00.000Z'};
 
-    test('PUT full replace; body carries no id and no relationshipClass',
-        () async {
+    test('omits identity when it is not supplied', () async {
       when(
         method: 'PUT',
         path: dsPath('relationships', id: id),
         headers: contentType(relationshipContentType),
-        absentHeaders: {'If-Match'},
+        absentHeaders: {'If-Match', 'If-None-Match'},
         body: dataBody({
           'relationshipClassVersion': 1,
           'status': 'inactive',
@@ -175,11 +174,96 @@ void main() {
           ifMatchesEtag: 'y3r3fa');
     });
 
+    test('sends creation identity when it is supplied', () async {
+      when(
+        method: 'PUT',
+        path: dsPath('relationships', id: id),
+        headers: contentType(relationshipContentType),
+        absentHeaders: {'If-Match', 'If-None-Match'},
+        body: dataBody({
+          'relationshipClass': 'REQUESTED_BY',
+          'entityAId': 'customer-1',
+          'entityBId': 'loan-1',
+          'relationshipClassVersion': 1,
+          'status': 'inactive',
+          'payload': payload,
+        }),
+      ).then(
+          status: 201,
+          body: dataBody(relationshipObject({
+            'id': id,
+            'entityAId': 'customer-1',
+            'entityBId': 'loan-1',
+            'status': 'inactive',
+            'payload': payload,
+          })));
+
+      var result = await pubnub.dataSync.setRelationship(
+          id,
+          RelationshipUpdate(
+              classVersion: 1,
+              className: 'REQUESTED_BY',
+              entityAId: 'customer-1',
+              entityBId: 'loan-1',
+              status: 'inactive',
+              payload: payload));
+
+      expect(result.relationship.relationshipClass, equals('REQUESTED_BY'));
+      expect(result.relationship.entityAId, equals('customer-1'));
+      expect(result.relationship.entityBId, equals('loan-1'));
+      expect(result.relationship.payload, equals(payload));
+    });
+
+    test('forwards ifNoneMatch as an If-None-Match header', () async {
+      when(
+        method: 'PUT',
+        path: dsPath('relationships', id: id),
+        headers: contentType(relationshipContentType, ifNoneMatch: '*'),
+        absentHeaders: {'If-Match'},
+        body: dataBody({'relationshipClassVersion': 1}),
+      ).then(status: 201, body: dataBody(relationshipObject({'id': id})));
+
+      await pubnub.dataSync.setRelationship(
+          id, RelationshipUpdate(classVersion: 1),
+          ifNoneMatch: '*');
+    });
+
+    test('does not send an empty If-None-Match header', () async {
+      when(
+        method: 'PUT',
+        path: dsPath('relationships', id: id),
+        absentHeaders: {'If-Match', 'If-None-Match'},
+        body: dataBody({'relationshipClassVersion': 1}),
+      ).then(status: 200, body: dataBody(relationshipObject({'id': id})));
+
+      await pubnub.dataSync.setRelationship(
+          id, RelationshipUpdate(classVersion: 1),
+          ifNoneMatch: '');
+    });
+
     test('rejects an empty id', () {
       expect(
           pubnub.dataSync
               .setRelationship('', RelationshipUpdate(classVersion: 1)),
           throwsA(isA<InvariantException>()));
+    });
+
+    test('rejects empty identity fields', () async {
+      await expectLater(
+          pubnub.dataSync.setRelationship(
+              id, RelationshipUpdate(classVersion: 1, className: '')),
+          throwsA(isA<InvariantException>().having(
+              (e) => e.message, 'message', 'class name cannot be empty')));
+      await expectLater(
+          pubnub.dataSync.setRelationship(
+              id, RelationshipUpdate(classVersion: 1, entityAId: '')),
+          throwsA(isA<InvariantException>().having(
+              (e) => e.message, 'message', 'entity a id cannot be empty')));
+      await expectLater(
+          pubnub.dataSync.setRelationship(
+              id, RelationshipUpdate(classVersion: 1, entityBId: '')),
+          throwsA(isA<InvariantException>().having(
+              (e) => e.message, 'message', 'entity b id cannot be empty')));
     });
   });
 

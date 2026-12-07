@@ -174,15 +174,17 @@ class SetEntityParams extends Parameters {
   String entityId;
   String entity;
   String? ifMatchesEtag;
+  String? ifNoneMatch;
 
   SetEntityParams(this.keyset, this.entityId, this.entity,
-      {this.ifMatchesEtag});
+      {this.ifMatchesEtag, this.ifNoneMatch});
 
   Map<String, dynamic> toJson() {
     return {
       'entityId': entityId,
       'entity': entity,
       'ifMatchesEtag': ifMatchesEtag,
+      'ifNoneMatch': ifNoneMatch,
     };
   }
 
@@ -194,6 +196,7 @@ class SetEntityParams extends Parameters {
         headers: {
           'Content-Type': _entityContentType,
           if (ifMatchesEtag?.isNotEmpty ?? false) 'If-Match': ifMatchesEtag!,
+          if (ifNoneMatch?.isNotEmpty ?? false) 'If-None-Match': ifNoneMatch!,
         });
   }
 }
@@ -205,7 +208,7 @@ class SetEntityParams extends Parameters {
 class SetEntityResult extends Result {
   final EntityRecord _entity;
 
-  /// Entity after the replacement.
+  /// Committed entity, whether the server created it or replaced it.
   EntityRecord get entity => _entity;
 
   SetEntityResult._(this._entity);

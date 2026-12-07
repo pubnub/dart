@@ -177,14 +177,17 @@ class SetUserParams extends Parameters {
   String userId;
   String user;
   String? ifMatchesEtag;
+  String? ifNoneMatch;
 
-  SetUserParams(this.keyset, this.userId, this.user, {this.ifMatchesEtag});
+  SetUserParams(this.keyset, this.userId, this.user,
+      {this.ifMatchesEtag, this.ifNoneMatch});
 
   Map<String, dynamic> toJson() {
     return {
       'userId': userId,
       'user': user,
       'ifMatchesEtag': ifMatchesEtag,
+      'ifNoneMatch': ifNoneMatch,
     };
   }
 
@@ -196,6 +199,7 @@ class SetUserParams extends Parameters {
         headers: {
           'Content-Type': _userContentType,
           if (ifMatchesEtag?.isNotEmpty ?? false) 'If-Match': ifMatchesEtag!,
+          if (ifNoneMatch?.isNotEmpty ?? false) 'If-None-Match': ifNoneMatch!,
         });
   }
 }
@@ -207,7 +211,7 @@ class SetUserParams extends Parameters {
 class SetUserResult extends Result {
   final UserRecord _user;
 
-  /// User after the replacement.
+  /// Committed user, whether the server created it or replaced it.
   UserRecord get user => _user;
 
   SetUserResult._(this._user);

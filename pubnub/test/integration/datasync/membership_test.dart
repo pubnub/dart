@@ -63,6 +63,28 @@ void main() {
           pubnub.dataSync.getMembership(id), throwsDataSync('DS-0100'));
     });
 
+    test('set creates an absent membership', () async {
+      var id = freshId('dartmembership');
+      var created = (await pubnub.dataSync.setMembership(
+              id,
+              MembershipUpdate(
+                  channelId: channelId,
+                  userId: userId,
+                  classVersion: classVersion,
+                  status: 'active',
+                  payload: membershipPayload())))
+          .membership;
+      cleanup.add(() => pubnub.dataSync.removeMembership(id));
+
+      expect(created.id, equals(id));
+      expect(created.channelId, equals(channelId));
+      expect(created.userId, equals(userId));
+      expect(created.relationshipClass, equals(membershipClass));
+      expect(created.relationshipClassVersion, equals(classVersion));
+      expect(created.status, equals('active'));
+      expectPayloadContains(created.payload, membershipPayload());
+    });
+
     test('a stale eTag is rejected with DS-0300', () async {
       var id = freshId('dartmembership');
       await createMembership(pubnub, cleanup, id, userId, channelId);

@@ -118,6 +118,64 @@ void main() {
       expect(EntityUpdate(classVersion: 3).toJson(),
           equals({'entityClassVersion': 3}));
     });
+
+    test('Update classes send identity fields and omit nulls', () {
+      expect(
+          EntityUpdate(
+              classVersion: 1,
+              className: 'Customer',
+              classLevel: ClassLevel.subKey,
+              ttl: 86400,
+              status: 's',
+              payload: {'a': 1}).toJson(),
+          equals({
+            'entityClass': 'Customer',
+            'entityClassVersion': 1,
+            'entityClassLevel': 'SubKey',
+            'entityTtlSec': 86400,
+            'status': 's',
+            'payload': {'a': 1},
+          }));
+      expect(
+          UserUpdate(classVersion: 1, className: 'User', ttl: 0).toJson(),
+          equals({
+            'entityClass': 'User',
+            'entityClassVersion': 1,
+            'entityTtlSec': 0,
+          }));
+      expect(
+          ChannelUpdate(
+                  classVersion: 1,
+                  className: 'Channel',
+                  classLevel: ClassLevel.global)
+              .toJson(),
+          equals({
+            'entityClass': 'Channel',
+            'entityClassVersion': 1,
+            'entityClassLevel': 'Global',
+          }));
+      expect(
+          RelationshipUpdate(
+                  classVersion: 1,
+                  className: 'ReaderOf',
+                  entityAId: 'a',
+                  entityBId: 'b')
+              .toJson(),
+          equals({
+            'relationshipClass': 'ReaderOf',
+            'entityAId': 'a',
+            'entityBId': 'b',
+            'relationshipClassVersion': 1,
+          }));
+      expect(
+          MembershipUpdate(classVersion: 1, channelId: 'c', userId: 'u')
+              .toJson(),
+          equals({
+            'channelId': 'c',
+            'userId': 'u',
+            'relationshipClassVersion': 1,
+          }));
+    });
   });
 
   group('DataSync models Record.fromJson', () {

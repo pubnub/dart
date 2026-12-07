@@ -86,5 +86,5 @@ Grant encoding is in `dx/pam/resource.dart` and `dx/pam/token_request.dart`.
 
 ## Pitfalls
 
-- The service rejects `_` in ids (DS-0004). Test ids come from `freshId(prefix)`, which appends `-` and a 6-digit random number, so prefixes must not contain `_`.
+- The service rejects whitespace, commas, colons and asterisks in ids (DS-0004). Hyphens and underscores are allowed. Test ids come from `freshId(prefix)`, which appends `-` and a 6-digit random number, so prefixes must not contain a rejected character.
 - `dx/datasync/datasync.dart` is large. Edit the section for one kind at a time, and keep the methods for all kinds structurally identical, so a reviewer can diff them against each other.

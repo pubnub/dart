@@ -52,6 +52,25 @@ void main() {
       await expectLater(pubnub.dataSync.getUser(id), throwsDataSync('DS-0100'));
     });
 
+    test('set creates an absent user with the default class', () async {
+      var id = freshId('dartuser');
+      var created = (await pubnub.dataSync.setUser(
+              id,
+              UserUpdate(
+                  classVersion: classVersion,
+                  status: 'active',
+                  payload: userPayload())))
+          .user;
+      cleanup.add(() => pubnub.dataSync.removeUser(id));
+
+      expect(created.id, equals(id));
+      expect(created.entityClass, equals('User'));
+      expect(created.entityClassLevel, equals('Global'));
+      expect(created.entityClassVersion, equals(classVersion));
+      expect(created.status, equals('active'));
+      expectPayloadContains(created.payload, userPayload());
+    });
+
     test('a stale eTag is rejected with DS-0300', () async {
       var id = freshId('dartuser');
       await createUser(pubnub, cleanup, id);

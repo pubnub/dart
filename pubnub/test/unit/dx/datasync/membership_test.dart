@@ -120,13 +120,13 @@ void main() {
   });
 
   group('DataSync [membership] setMembership', () {
-    test('PUT full replace; no id and no class in the body', () async {
+    test('omits channelId and userId when they are not supplied', () async {
       var newPayload = {'role': 'owner'};
       when(
         method: 'PUT',
         path: dsPath('memberships', id: 'membership-1'),
         headers: contentType(membershipContentType),
-        absentHeaders: {'If-Match'},
+        absentHeaders: {'If-Match', 'If-None-Match'},
         body: dataBody({
           'relationshipClassVersion': 2,
           'status': 'inactive',
@@ -164,10 +164,92 @@ void main() {
           ifMatchesEtag: 'y2sto7');
     });
 
+    test('sends channelId and userId and no class name', () async {
+      var newPayload = {'role': 'owner'};
+      when(
+        method: 'PUT',
+        path: dsPath('memberships', id: 'membership-1'),
+        headers: contentType(membershipContentType),
+        absentHeaders: {'If-Match', 'If-None-Match'},
+        body: dataBody({
+          'channelId': 'channel-1',
+          'userId': 'user-1',
+          'relationshipClassVersion': 2,
+          'status': 'inactive',
+          'payload': newPayload,
+        }),
+      ).then(
+          status: 201,
+          body: dataBody(membershipObject({
+            'id': 'membership-1',
+            'channelId': 'channel-1',
+            'userId': 'user-1',
+            'status': 'inactive',
+            'payload': newPayload,
+          })));
+
+      var result = await pubnub.dataSync.setMembership(
+          'membership-1',
+          MembershipUpdate(
+              classVersion: 2,
+              channelId: 'channel-1',
+              userId: 'user-1',
+              status: 'inactive',
+              payload: newPayload));
+
+      expect(result.membership.channelId, equals('channel-1'));
+      expect(result.membership.userId, equals('user-1'));
+      expect(result.membership.payload, equals(newPayload));
+    });
+
+    test('forwards ifNoneMatch as an If-None-Match header', () async {
+      when(
+        method: 'PUT',
+        path: dsPath('memberships', id: 'membership-1'),
+        headers: contentType(membershipContentType, ifNoneMatch: '*'),
+        absentHeaders: {'If-Match'},
+        body: dataBody({'relationshipClassVersion': 1}),
+      ).then(
+          status: 201,
+          body: dataBody(membershipObject({'id': 'membership-1'})));
+
+      await pubnub.dataSync.setMembership(
+          'membership-1', MembershipUpdate(classVersion: 1),
+          ifNoneMatch: '*');
+    });
+
+    test('does not send an empty If-None-Match header', () async {
+      when(
+        method: 'PUT',
+        path: dsPath('memberships', id: 'membership-1'),
+        absentHeaders: {'If-Match', 'If-None-Match'},
+        body: dataBody({'relationshipClassVersion': 1}),
+      ).then(
+          status: 200,
+          body: dataBody(membershipObject({'id': 'membership-1'})));
+
+      await pubnub.dataSync.setMembership(
+          'membership-1', MembershipUpdate(classVersion: 1),
+          ifNoneMatch: '');
+    });
+
     test('rejects an empty id', () {
       expect(
           pubnub.dataSync.setMembership('', MembershipUpdate(classVersion: 1)),
           throwsA(isA<InvariantException>()));
+    });
+
+    test('rejects empty channel and user ids', () async {
+      await expectLater(
+          pubnub.dataSync.setMembership(
+              'membership-1', MembershipUpdate(classVersion: 1, channelId: '')),
+          throwsA(isA<InvariantException>().having(
+              (e) => e.message, 'message', 'channel id cannot be empty')));
+      await expectLater(
+          pubnub.dataSync.setMembership(
+              'membership-1', MembershipUpdate(classVersion: 1, userId: '')),
+          throwsA(isA<InvariantException>()
+              .having((e) => e.message, 'message', 'user id cannot be empty')));
     });
   });
 
