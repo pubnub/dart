@@ -1,5 +1,10 @@
 ---
 changelog:
+  - date: 2026-12-08
+    version: v9.3.0
+    changes:
+      - type: feature
+        text: "DataSync `set` operations create resources if not present when invoked with required parameters, optional ttl parameter support for dataSync operations."
   - date: 2026-11-09
     version: v9.2.0
     changes:
@@ -607,7 +612,7 @@ supported-platforms:
     platforms:
       - "Dart SDK >=2.6.0 <3.0.0"
     version: "PubNub Dart SDK"
-version: "9.2.0"
+version: "9.3.0"
 sdks:
   -
     full-name: PubNub Dart SDK
