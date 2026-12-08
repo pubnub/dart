@@ -9,12 +9,20 @@
 
 import 'package:pubnub/pubnub.dart';
 
+// The keys come from compile-time definitions, so the sample holds no
+// credentials. Pass them with `--define`, for example
+// `dart run --define=PUBNUB_SUBSCRIBE_KEY=your-key ...`. The file compiles
+// without them.
+final _subscribeKey = String.fromEnvironment('PUBNUB_SUBSCRIBE_KEY');
+final _publishKey = String.fromEnvironment('PUBNUB_PUBLISH_KEY');
+final _secretKey = String.fromEnvironment('PUBNUB_SECRET_KEY');
+
 // Granting tokens requires a client that holds a secret key.
 final pubnub = PubNub(
   defaultKeyset: Keyset(
-    subscribeKey: 'demo',
-    publishKey: 'demo',
-    secretKey: 'demo',
+    subscribeKey: _subscribeKey,
+    publishKey: _publishKey.isEmpty ? null : _publishKey,
+    secretKey: _secretKey.isEmpty ? null : _secretKey,
     userId: UserId('dart-access-manager-sample'),
   ),
 );

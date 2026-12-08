@@ -61,14 +61,14 @@ First, create a [`Keyset`](https://pub.dev/documentation/pubnub/latest/pubnub/Ke
 
 ```dart
 final myKeyset = Keyset(
-  subscribeKey: 'demo',
-  publishKey: 'demo',
+  subscribeKey: const String.fromEnvironment('PUBNUB_SUBSCRIBE_KEY'),
+  publishKey: const String.fromEnvironment('PUBNUB_PUBLISH_KEY'),
   uuid: UUID('demo'));
 ```
 
 `Keyset` contains all your configuration. You can use multiple Keysets (with different parameters) if you need.
 
-If you have a PubNub account, replace `demo` with the key values from your [PubNub dashboard](https://dashboard.pubnub.com). If you don't, you can use the highly rate-limited `demo` keys, but be aware that the keyset is public, so don't send any sensitive data.
+The sample reads the keys from compile-time definitions, so the code holds no credentials. Pass your key values with `--define`, for example `dart run --define=PUBNUB_SUBSCRIBE_KEY=your-key --define=PUBNUB_PUBLISH_KEY=your-key`. Get the values from your [PubNub dashboard](https://dashboard.pubnub.com). If you don't have an account, you can use the highly rate-limited `demo` keys, but be aware that the keyset is public, so don't send any sensitive data.
 
 ### PubNub instance
 
