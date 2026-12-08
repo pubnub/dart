@@ -3,12 +3,14 @@ import 'package:pubnub/pubnub.dart';
 
 void main() async {
   const CHANNEL = 'dart-presence-test';
-  final SUBSCRIBE_KEY = 'demo';
-  final PUBLISH_KEY = 'demo';
+  // Keys come from compile-time definitions, for example
+  // `dart run --define=PUBNUB_SUBSCRIBE_KEY=your-key example/presence.dart`.
+  final SUBSCRIBE_KEY = String.fromEnvironment('PUBNUB_SUBSCRIBE_KEY');
+  final PUBLISH_KEY = String.fromEnvironment('PUBNUB_PUBLISH_KEY');
 
   final producerKeyset = Keyset(
       subscribeKey: SUBSCRIBE_KEY,
-      publishKey: PUBLISH_KEY,
+      publishKey: PUBLISH_KEY.isEmpty ? null : PUBLISH_KEY,
       uuid: UUID('PRODUCER'));
   final consumerKeyset =
       Keyset(subscribeKey: SUBSCRIBE_KEY, uuid: UUID('CONSUMER'));

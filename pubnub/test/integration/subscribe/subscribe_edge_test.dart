@@ -47,26 +47,10 @@ void main() {
         ),
       );
 
-      try {
-        await badPubnub.publish(channel, 'message');
-        fail('Expected publish to fail with invalid keys');
-      } catch (e) {
-        if (e is TimeoutException ||
-            e.toString().contains('request timed out')) {
-          // This is acceptable since invalid keys may cause timeouts
-          print(
-              'Request timed out with invalid keys - this is expected behavior');
-        } else {
-          expect(
-              e is PubNubException &&
-                  (e.toString().contains('Invalid auth key') ||
-                      e.toString().contains('Invalid subscribe key') ||
-                      e.toString().contains('Invalid publish key') ||
-                      e.toString().contains('Invalid Key')),
-              isTrue,
-              reason: 'Unexpected error: ${e.toString()}');
-        }
-      }
+      await expectLater(
+          badPubnub.publish(channel, 'message'),
+          throwsA(isA<PubNubException>().having((e) => e.message, 'message',
+              '400 error: Invalid Subscribe Key')));
     });
 
     // Test network error handling

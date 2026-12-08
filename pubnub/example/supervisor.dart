@@ -2,6 +2,12 @@ import 'package:pubnub/pubnub.dart';
 import 'package:pubnub/logging.dart';
 import 'package:pubnub/networking.dart';
 
+// The keys come from compile-time definitions, so the sample holds no
+// credentials. Pass them with `--define`, for example
+// `dart run --define=PUBNUB_SUBSCRIBE_KEY=your-key example/supervisor.dart`.
+final _subscribeKey = String.fromEnvironment('PUBNUB_SUBSCRIBE_KEY');
+final _publishKey = String.fromEnvironment('PUBNUB_PUBLISH_KEY');
+
 void main() async {
   var logger = StreamLogger.root('root', logLevel: Level.all);
 
@@ -13,8 +19,10 @@ void main() async {
   var pubnub = PubNub(
     networking:
         NetworkingModule(retryPolicy: RetryPolicy.exponential(maxRetries: 10)),
-    defaultKeyset:
-        Keyset(subscribeKey: 'demo', publishKey: 'demo', uuid: UUID('demo')),
+    defaultKeyset: Keyset(
+        subscribeKey: _subscribeKey,
+        publishKey: _publishKey.isEmpty ? null : _publishKey,
+        uuid: UUID('demo')),
   );
 
   print(

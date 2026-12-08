@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "hooks": {
+    "afterFileEdit": [
+      { "command": ".agents/hooks/post-edit.sh --format-only", "timeout": 60 }
+    ],
+    "beforeShellExecution": [
+      { "command": ".agents/hooks/command-policy.sh", "timeout": 10 }
+    ]
+  }
+}

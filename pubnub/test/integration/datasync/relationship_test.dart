@@ -39,8 +39,8 @@ void main() {
       var read = (await pubnub.dataSync.getRelationship(id)).relationship;
       expect(read.eTag, equals(created.eTag));
 
-      // The endpoints are immutable, so a full replacement does not carry
-      // them.
+      // Omitted identity is not sent. A supplied class or participant must
+      // match the stored record.
       var replaced = (await pubnub.dataSync.setRelationship(
               id,
               RelationshipUpdate(
@@ -64,6 +64,29 @@ void main() {
       await pubnub.dataSync.removeRelationship(id, ifMatchesEtag: patched.eTag);
       await expectLater(
           pubnub.dataSync.getRelationship(id), throwsDataSync('DS-0100'));
+    });
+
+    test('set creates an absent relationship', () async {
+      var id = freshId('dartrequestedby');
+      var created = (await pubnub.dataSync.setRelationship(
+              id,
+              RelationshipUpdate(
+                  className: requestedByClass,
+                  entityAId: customerId,
+                  entityBId: loanQuoteId,
+                  classVersion: classVersion,
+                  status: 'active',
+                  payload: {'linkedAt': linkedAt})))
+          .relationship;
+      cleanup.add(() => pubnub.dataSync.removeRelationship(id));
+
+      expect(created.id, equals(id));
+      expect(created.entityAId, equals(customerId));
+      expect(created.entityBId, equals(loanQuoteId));
+      expect(created.relationshipClass, equals(requestedByClass));
+      expect(created.relationshipClassVersion, equals(classVersion));
+      expect(created.status, equals('active'));
+      expect(created.payload, equals({'linkedAt': linkedAt}));
     });
 
     test('create without an id returns a server generated id', () async {

@@ -143,28 +143,51 @@ class DataSyncDx {
         serialize: (object, [_]) => GetEntityResult.fromJson(object));
   }
 
-  /// Replaces the entity identified by [entityId] with [entity].
+  /// Creates or replaces the entity identified by [entityId].
   ///
-  /// This is a complete resource replacement: properties missing from [entity]
-  /// are cleared. Use [updateEntity] for a partial update. The entity class
-  /// itself is immutable and cannot be changed.
+  /// The call creates the entity when no live record exists at [entityId],
+  /// including an expired or deleted record, and replaces it when a live
+  /// record exists. Properties missing from [entity] are cleared on
+  /// replacement. Use [updateEntity] for a partial update.
   ///
-  /// [ifMatchesEtag] makes the write conditional — it succeeds only when the
-  /// current `eTag` of the entity matches, otherwise the request fails.
+  /// Creating an entity requires [EntityUpdate.className]. On replacement, a
+  /// supplied class name and level must match the stored identity, and
+  /// omission makes no assertion. [EntityUpdate.ttl] applies only
+  /// when the call creates the entity.
   ///
-  /// If [keyset] is not provided, then it tries to obtain a keyset [using] name.
-  /// If that fails, then it uses the default keyset.
-  /// If that fails as well, it will throw [InvariantException].
+  /// Throws [InvariantException] if [entityId] is empty, if [entity] is null,
+  /// or if a supplied [EntityUpdate.className] is empty.
+  ///
+  /// {@template pubnub.datasync.setWrite}
+  /// [ifMatchesEtag] makes the write update-only. A nonempty value, including
+  /// `*`, is sent as `If-Match`. The call succeeds only when a live record's
+  /// `eTag` matches. Otherwise the request fails and no record is created.
+  ///
+  /// [ifNoneMatch] is sent as `If-None-Match` when it is nonempty. `*`
+  /// succeeds only when the record is absent, expired, or deleted, and the
+  /// request fails when a live record exists. Any other value fails when it
+  /// equals the live record's `eTag`. An empty string is not sent.
+  ///
+  /// If [keyset] is omitted, the call uses the keyset named [using], or the
+  /// default keyset when [using] is omitted. Throws [KeysetException] when
+  /// that keyset is not defined.
+  /// {@endtemplate}
   Future<SetEntityResult> setEntity(String entityId, EntityUpdate entity,
-      {String? ifMatchesEtag, Keyset? keyset, String? using}) async {
+      {String? ifMatchesEtag,
+      String? ifNoneMatch,
+      Keyset? keyset,
+      String? using}) async {
     keyset ??= _core.keysets[using];
 
     Ensure(entityId).isNotEmpty('entity id');
     Ensure(entity).isNotNull('entity');
+    if (entity.className != null) {
+      Ensure(entity.className).isNotEmpty('class name');
+    }
 
     var payload = await _core.parser.encode({'data': entity});
     var params = SetEntityParams(keyset, entityId, payload,
-        ifMatchesEtag: ifMatchesEtag);
+        ifMatchesEtag: ifMatchesEtag, ifNoneMatch: ifNoneMatch);
 
     _logger.fine(LogEvent(
       message: 'setEntity API call with parameters:',
@@ -417,31 +440,47 @@ class DataSyncDx {
         serialize: (object, [_]) => GetRelationshipResult.fromJson(object));
   }
 
-  /// Replaces the relationship identified by [relationshipId] with
-  /// [relationship].
+  /// Creates or replaces the relationship identified by [relationshipId].
   ///
-  /// This is a complete resource replacement: properties missing from
-  /// [relationship] are cleared. Use [updateRelationship] for a partial
-  /// update. The two related entities and the relationship class are immutable
-  /// and cannot be changed.
+  /// The call creates the relationship when no live record exists at
+  /// [relationshipId], including an expired or deleted record, and replaces
+  /// it when a live record exists. Properties missing from [relationship]
+  /// are cleared on replacement. Use [updateRelationship] for a partial
+  /// update.
   ///
-  /// [ifMatchesEtag] makes the write conditional — it succeeds only when the
-  /// current `eTag` of the relationship matches, otherwise the request fails.
+  /// Creation requires [RelationshipUpdate.className],
+  /// [RelationshipUpdate.entityAId], and [RelationshipUpdate.entityBId]. On
+  /// replacement those values must match the stored identity, and omission
+  /// makes no assertion. A pair already stored under another id conflicts.
   ///
-  /// If [keyset] is not provided, then it tries to obtain a keyset [using] name.
-  /// If that fails, then it uses the default keyset.
-  /// If that fails as well, it will throw [InvariantException].
+  /// Throws [InvariantException] if [relationshipId] is empty, if
+  /// [relationship] is null, or if a supplied class name or participant id
+  /// is empty.
+  ///
+  /// {@macro pubnub.datasync.setWrite}
   Future<SetRelationshipResult> setRelationship(
       String relationshipId, RelationshipUpdate relationship,
-      {String? ifMatchesEtag, Keyset? keyset, String? using}) async {
+      {String? ifMatchesEtag,
+      String? ifNoneMatch,
+      Keyset? keyset,
+      String? using}) async {
     keyset ??= _core.keysets[using];
 
     Ensure(relationshipId).isNotEmpty('relationship id');
     Ensure(relationship).isNotNull('relationship');
+    if (relationship.className != null) {
+      Ensure(relationship.className).isNotEmpty('class name');
+    }
+    if (relationship.entityAId != null) {
+      Ensure(relationship.entityAId).isNotEmpty('entity a id');
+    }
+    if (relationship.entityBId != null) {
+      Ensure(relationship.entityBId).isNotEmpty('entity b id');
+    }
 
     var payload = await _core.parser.encode({'data': relationship});
     var params = SetRelationshipParams(keyset, relationshipId, payload,
-        ifMatchesEtag: ifMatchesEtag);
+        ifMatchesEtag: ifMatchesEtag, ifNoneMatch: ifNoneMatch);
 
     _logger.fine(LogEvent(
       message: 'setRelationship API call with parameters:',
@@ -691,28 +730,39 @@ class DataSyncDx {
         serialize: (object, [_]) => GetUserResult.fromJson(object));
   }
 
-  /// Replaces the user identified by [userId] with [user].
+  /// Creates or replaces the user identified by [userId].
   ///
-  /// This is a complete resource replacement: properties missing from [user]
-  /// are cleared. Use [updateUser] for a partial update. The entity class
-  /// itself is immutable and cannot be changed.
+  /// The call creates the user when no live record exists at [userId],
+  /// including an expired or deleted record, and replaces it when a live
+  /// record exists. Properties missing from [user] are cleared on
+  /// replacement. Use [updateUser] for a partial update.
   ///
-  /// [ifMatchesEtag] makes the write conditional — it succeeds only when the
-  /// current `eTag` of the user matches, otherwise the request fails.
+  /// An omitted [UserUpdate.className] creates a Global `User`. An explicit
+  /// class must be `User` or a subclass. On replacement, omission asserts no
+  /// exact class, so a stored subclass stays eligible, and a supplied class
+  /// name and level must match the stored identity.
+  /// [UserUpdate.ttl] applies only when the call creates the user.
   ///
-  /// If [keyset] is not provided, then it tries to obtain a keyset [using] name.
-  /// If that fails, then it uses the default keyset.
-  /// If that fails as well, it will throw [InvariantException].
+  /// Throws [InvariantException] if [userId] is empty, if [user] is null, or
+  /// if a supplied [UserUpdate.className] is empty.
+  ///
+  /// {@macro pubnub.datasync.setWrite}
   Future<SetUserResult> setUser(String userId, UserUpdate user,
-      {String? ifMatchesEtag, Keyset? keyset, String? using}) async {
+      {String? ifMatchesEtag,
+      String? ifNoneMatch,
+      Keyset? keyset,
+      String? using}) async {
     keyset ??= _core.keysets[using];
 
     Ensure(userId).isNotEmpty('user id');
     Ensure(user).isNotNull('user');
+    if (user.className != null) {
+      Ensure(user.className).isNotEmpty('class name');
+    }
 
     var payload = await _core.parser.encode({'data': user});
-    var params =
-        SetUserParams(keyset, userId, payload, ifMatchesEtag: ifMatchesEtag);
+    var params = SetUserParams(keyset, userId, payload,
+        ifMatchesEtag: ifMatchesEtag, ifNoneMatch: ifNoneMatch);
 
     _logger.fine(LogEvent(
       message: 'setUser API call with parameters:',
@@ -959,28 +1009,40 @@ class DataSyncDx {
         serialize: (object, [_]) => GetChannelResult.fromJson(object));
   }
 
-  /// Replaces the channel identified by [channelId] with [channel].
+  /// Creates or replaces the channel identified by [channelId].
   ///
-  /// This is a complete resource replacement: properties missing from [channel]
-  /// are cleared. Use [updateChannel] for a partial update. The entity class
-  /// itself is immutable and cannot be changed.
+  /// The call creates the channel when no live record exists at [channelId],
+  /// including an expired or deleted record, and replaces it when a live
+  /// record exists. Properties missing from [channel] are cleared on
+  /// replacement. Use [updateChannel] for a partial update.
   ///
-  /// [ifMatchesEtag] makes the write conditional — it succeeds only when the
-  /// current `eTag` of the channel matches, otherwise the request fails.
+  /// An omitted [ChannelUpdate.className] creates a Global `Channel`. An
+  /// explicit class must be `Channel` or a subclass. On replacement, omission
+  /// asserts no exact class, so a stored subclass stays eligible, and a
+  /// supplied class name and level must match the stored identity.
+  /// [ChannelUpdate.ttl] applies only when the call creates the
+  /// channel.
   ///
-  /// If [keyset] is not provided, then it tries to obtain a keyset [using] name.
-  /// If that fails, then it uses the default keyset.
-  /// If that fails as well, it will throw [InvariantException].
+  /// Throws [InvariantException] if [channelId] is empty, if [channel] is
+  /// null, or if a supplied [ChannelUpdate.className] is empty.
+  ///
+  /// {@macro pubnub.datasync.setWrite}
   Future<SetChannelResult> setChannel(String channelId, ChannelUpdate channel,
-      {String? ifMatchesEtag, Keyset? keyset, String? using}) async {
+      {String? ifMatchesEtag,
+      String? ifNoneMatch,
+      Keyset? keyset,
+      String? using}) async {
     keyset ??= _core.keysets[using];
 
     Ensure(channelId).isNotEmpty('channel id');
     Ensure(channel).isNotNull('channel');
+    if (channel.className != null) {
+      Ensure(channel.className).isNotEmpty('class name');
+    }
 
     var payload = await _core.parser.encode({'data': channel});
     var params = SetChannelParams(keyset, channelId, payload,
-        ifMatchesEtag: ifMatchesEtag);
+        ifMatchesEtag: ifMatchesEtag, ifNoneMatch: ifNoneMatch);
 
     _logger.fine(LogEvent(
       message: 'setChannel API call with parameters:',
@@ -1230,30 +1292,42 @@ class DataSyncDx {
         serialize: (object, [_]) => GetMembershipResult.fromJson(object));
   }
 
-  /// Replaces the membership identified by [membershipId] with [membership].
+  /// Creates or replaces the membership identified by [membershipId].
   ///
-  /// This is a complete resource replacement: properties missing from
-  /// [membership] are cleared. Use [updateMembership] for a partial update.
-  /// The channel, the user and the relationship class are immutable and
-  /// cannot be changed.
+  /// The call creates the membership when no live record exists at
+  /// [membershipId], including an expired or deleted record, and replaces it
+  /// when a live record exists. The class is Global `Membership`. Properties
+  /// missing from [membership] are cleared on replacement. Use
+  /// [updateMembership] for a partial update.
   ///
-  /// [ifMatchesEtag] makes the write conditional — it succeeds only when the
-  /// current `eTag` of the membership matches, otherwise the request fails.
+  /// Creation requires [MembershipUpdate.channelId] and
+  /// [MembershipUpdate.userId]. On replacement a supplied channel or user
+  /// must match the stored participants, and omission makes no assertion.
   ///
-  /// If [keyset] is not provided, then it tries to obtain a keyset [using] name.
-  /// If that fails, then it uses the default keyset.
-  /// If that fails as well, it will throw [InvariantException].
+  /// Throws [InvariantException] if [membershipId] is empty, if [membership]
+  /// is null, or if a supplied channel id or user id is empty.
+  ///
+  /// {@macro pubnub.datasync.setWrite}
   Future<SetMembershipResult> setMembership(
       String membershipId, MembershipUpdate membership,
-      {String? ifMatchesEtag, Keyset? keyset, String? using}) async {
+      {String? ifMatchesEtag,
+      String? ifNoneMatch,
+      Keyset? keyset,
+      String? using}) async {
     keyset ??= _core.keysets[using];
 
     Ensure(membershipId).isNotEmpty('membership id');
     Ensure(membership).isNotNull('membership');
+    if (membership.channelId != null) {
+      Ensure(membership.channelId).isNotEmpty('channel id');
+    }
+    if (membership.userId != null) {
+      Ensure(membership.userId).isNotEmpty('user id');
+    }
 
     var payload = await _core.parser.encode({'data': membership});
     var params = SetMembershipParams(keyset, membershipId, payload,
-        ifMatchesEtag: ifMatchesEtag);
+        ifMatchesEtag: ifMatchesEtag, ifNoneMatch: ifNoneMatch);
 
     _logger.fine(LogEvent(
       message: 'setMembership API call with parameters:',

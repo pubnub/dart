@@ -2,6 +2,12 @@ import 'package:pubnub/pubnub.dart';
 import 'package:pubnub/logging.dart';
 import 'package:pubnub/core.dart';
 
+// The keys come from compile-time definitions, so the sample holds no
+// credentials. Pass them with `--define`, for example
+// `dart run --define=PUBNUB_SUBSCRIBE_KEY=your-key example/logging.dart`.
+final _subscribeKey = String.fromEnvironment('PUBNUB_SUBSCRIBE_KEY');
+final _publishKey = String.fromEnvironment('PUBNUB_PUBLISH_KEY');
+
 // This is the same example as the `example.dart` file, but shows how to enable extra logging
 void main() async {
   // Create a root logger
@@ -12,8 +18,10 @@ void main() async {
       LogRecord.createPrinter(r'[$time] (${level.name}) $scope: $message'));
 
   var pubnub = PubNub(
-      defaultKeyset:
-          Keyset(subscribeKey: 'demo', publishKey: 'demo', uuid: UUID('demo')));
+      defaultKeyset: Keyset(
+          subscribeKey: _subscribeKey,
+          publishKey: _publishKey.isEmpty ? null : _publishKey,
+          uuid: UUID('demo')));
 
   // Provide logging only for the parts that you are interested in.
   var _ = await provideLogger(logger, () async {

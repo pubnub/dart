@@ -1,3 +1,9 @@
+## v9.3.0
+December 08 2026
+
+#### Added
+- DataSync `set` operations create resources if not present when invoked with required parameters, optional ttl parameter support for dataSync operations.
+
 ## v9.2.0
 November 09 2026
 

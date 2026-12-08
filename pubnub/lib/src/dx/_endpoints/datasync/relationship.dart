@@ -181,15 +181,17 @@ class SetRelationshipParams extends Parameters {
   String relationshipId;
   String relationship;
   String? ifMatchesEtag;
+  String? ifNoneMatch;
 
   SetRelationshipParams(this.keyset, this.relationshipId, this.relationship,
-      {this.ifMatchesEtag});
+      {this.ifMatchesEtag, this.ifNoneMatch});
 
   Map<String, dynamic> toJson() {
     return {
       'relationshipId': relationshipId,
       'relationship': relationship,
       'ifMatchesEtag': ifMatchesEtag,
+      'ifNoneMatch': ifNoneMatch,
     };
   }
 
@@ -201,6 +203,7 @@ class SetRelationshipParams extends Parameters {
         headers: {
           'Content-Type': _relationshipContentType,
           if (ifMatchesEtag?.isNotEmpty ?? false) 'If-Match': ifMatchesEtag!,
+          if (ifNoneMatch?.isNotEmpty ?? false) 'If-None-Match': ifNoneMatch!,
         });
   }
 }
@@ -212,7 +215,7 @@ class SetRelationshipParams extends Parameters {
 class SetRelationshipResult extends Result {
   final RelationshipRecord _relationship;
 
-  /// Relationship after the replacement.
+  /// Committed relationship, whether the server created it or replaced it.
   RelationshipRecord get relationship => _relationship;
 
   SetRelationshipResult._(this._relationship);

@@ -97,3 +97,11 @@ deployment_keys.tar
 
 .travis/github-labels-policy.json
 .travis/github-labels.json
+
+# Local agent-tool settings
+.claude/settings.local.json
+
+# Local integration-test keys. Copy .env.example to .env.
+.env
+.env.*
+!.env.example

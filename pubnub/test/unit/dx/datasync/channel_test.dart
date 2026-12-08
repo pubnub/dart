@@ -119,13 +119,12 @@ void main() {
     var payload =
         channelPayload({'firstName': 'Bianca', 'department': 'Sales'});
 
-    test('PUT full replace; id in the path, entityClass never in the body',
-        () async {
+    test('omits entityClass when className is not supplied', () async {
       when(
         method: 'PUT',
         path: dsPath('channels', id: 'channel-1'),
         headers: contentType(channelContentType),
-        absentHeaders: {'If-Match'},
+        absentHeaders: {'If-Match', 'If-None-Match'},
         body: dataBody({
           'entityClassVersion': 1,
           'status': 'inactive',
@@ -156,9 +155,82 @@ void main() {
           ifMatchesEtag: 'y16jaw');
     });
 
+    test('sends creation identity when it is supplied', () async {
+      when(
+        method: 'PUT',
+        path: dsPath('channels', id: 'channel-1'),
+        headers: contentType(channelContentType),
+        absentHeaders: {'If-Match', 'If-None-Match'},
+        body: dataBody({
+          'entityClass': 'Room',
+          'entityClassVersion': 1,
+          'entityClassLevel': 'Global',
+          'entityTtlSec': 3600,
+          'status': 'inactive',
+          'payload': payload,
+        }),
+      ).then(
+          status: 201,
+          body: dataBody(channelObject({
+            'id': 'channel-1',
+            'entityClass': 'Room',
+            'status': 'inactive',
+            'payload': payload,
+          })));
+
+      var result = await pubnub.dataSync.setChannel(
+          'channel-1',
+          ChannelUpdate(
+              classVersion: 1,
+              className: 'Room',
+              classLevel: ClassLevel.global,
+              ttl: 3600,
+              status: 'inactive',
+              payload: payload));
+
+      expect(result.channel.entityClass, equals('Room'));
+      expect(result.channel.status, equals('inactive'));
+      expect(result.channel.payload, equals(payload));
+    });
+
+    test('forwards ifNoneMatch as an If-None-Match header', () async {
+      when(
+        method: 'PUT',
+        path: dsPath('channels', id: 'channel-1'),
+        headers: contentType(channelContentType, ifNoneMatch: '*'),
+        absentHeaders: {'If-Match'},
+        body: dataBody({'entityClassVersion': 1}),
+      ).then(status: 201, body: dataBody(channelObject({'id': 'channel-1'})));
+
+      await pubnub.dataSync.setChannel(
+          'channel-1', ChannelUpdate(classVersion: 1),
+          ifNoneMatch: '*');
+    });
+
+    test('does not send an empty If-None-Match header', () async {
+      when(
+        method: 'PUT',
+        path: dsPath('channels', id: 'channel-1'),
+        absentHeaders: {'If-Match', 'If-None-Match'},
+        body: dataBody({'entityClassVersion': 1}),
+      ).then(status: 200, body: dataBody(channelObject({'id': 'channel-1'})));
+
+      await pubnub.dataSync.setChannel(
+          'channel-1', ChannelUpdate(classVersion: 1),
+          ifNoneMatch: '');
+    });
+
     test('rejects an empty id', () {
       expect(pubnub.dataSync.setChannel('', ChannelUpdate(classVersion: 1)),
           throwsA(isA<InvariantException>()));
+    });
+
+    test('rejects an empty class name', () async {
+      await expectLater(
+          pubnub.dataSync.setChannel(
+              'channel-1', ChannelUpdate(classVersion: 1, className: '')),
+          throwsA(isA<InvariantException>().having(
+              (e) => e.message, 'message', 'class name cannot be empty')));
     });
   });
 

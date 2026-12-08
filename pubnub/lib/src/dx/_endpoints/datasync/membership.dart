@@ -180,15 +180,17 @@ class SetMembershipParams extends Parameters {
   String membershipId;
   String membership;
   String? ifMatchesEtag;
+  String? ifNoneMatch;
 
   SetMembershipParams(this.keyset, this.membershipId, this.membership,
-      {this.ifMatchesEtag});
+      {this.ifMatchesEtag, this.ifNoneMatch});
 
   Map<String, dynamic> toJson() {
     return {
       'membershipId': membershipId,
       'membership': membership,
       'ifMatchesEtag': ifMatchesEtag,
+      'ifNoneMatch': ifNoneMatch,
     };
   }
 
@@ -200,6 +202,7 @@ class SetMembershipParams extends Parameters {
         headers: {
           'Content-Type': _membershipContentType,
           if (ifMatchesEtag?.isNotEmpty ?? false) 'If-Match': ifMatchesEtag!,
+          if (ifNoneMatch?.isNotEmpty ?? false) 'If-None-Match': ifNoneMatch!,
         });
   }
 }
@@ -211,7 +214,7 @@ class SetMembershipParams extends Parameters {
 class SetMembershipResult extends Result {
   final MembershipRecord _membership;
 
-  /// Membership after the replacement.
+  /// Committed membership, whether the server created it or replaced it.
   MembershipRecord get membership => _membership;
 
   SetMembershipResult._(this._membership);

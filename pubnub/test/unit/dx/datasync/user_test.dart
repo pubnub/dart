@@ -127,13 +127,12 @@ void main() {
   group('DataSync [user] setUser', () {
     var payload = userPayload({'firstName': 'Bianca', 'department': 'Sales'});
 
-    test('PUT full replace; id in the path, entityClass never in the body',
-        () async {
+    test('omits entityClass when className is not supplied', () async {
       when(
         method: 'PUT',
         path: dsPath('users', id: 'user-1'),
         headers: contentType(userContentType),
-        absentHeaders: {'If-Match'},
+        absentHeaders: {'If-Match', 'If-None-Match'},
         body: dataBody({
           'entityClassVersion': 1,
           'status': 'inactive',
@@ -163,9 +162,81 @@ void main() {
           ifMatchesEtag: 'y2j3ve');
     });
 
+    test('sends creation identity when it is supplied', () async {
+      when(
+        method: 'PUT',
+        path: dsPath('users', id: 'user-1'),
+        headers: contentType(userContentType),
+        absentHeaders: {'If-Match', 'If-None-Match'},
+        body: dataBody({
+          'entityClass': 'Shopper',
+          'entityClassVersion': 1,
+          'entityClassLevel': 'SubKey',
+          'entityTtlSec': 86400,
+          'status': 'inactive',
+          'payload': payload,
+        }),
+      ).then(
+          status: 201,
+          body: dataBody(userObject({
+            'id': 'user-1',
+            'entityClass': 'Shopper',
+            'entityClassLevel': 'SubKey',
+            'status': 'inactive',
+            'payload': payload,
+          })));
+
+      var result = await pubnub.dataSync.setUser(
+          'user-1',
+          UserUpdate(
+              classVersion: 1,
+              className: 'Shopper',
+              classLevel: ClassLevel.subKey,
+              ttl: 86400,
+              status: 'inactive',
+              payload: payload));
+
+      expect(result.user.entityClass, equals('Shopper'));
+      expect(result.user.entityClassLevel, equals('SubKey'));
+      expect(result.user.payload, equals(payload));
+    });
+
+    test('forwards ifNoneMatch as an If-None-Match header', () async {
+      when(
+        method: 'PUT',
+        path: dsPath('users', id: 'user-1'),
+        headers: contentType(userContentType, ifNoneMatch: '*'),
+        absentHeaders: {'If-Match'},
+        body: dataBody({'entityClassVersion': 1}),
+      ).then(status: 201, body: dataBody(userObject({'id': 'user-1'})));
+
+      await pubnub.dataSync
+          .setUser('user-1', UserUpdate(classVersion: 1), ifNoneMatch: '*');
+    });
+
+    test('does not send an empty If-None-Match header', () async {
+      when(
+        method: 'PUT',
+        path: dsPath('users', id: 'user-1'),
+        absentHeaders: {'If-Match', 'If-None-Match'},
+        body: dataBody({'entityClassVersion': 1}),
+      ).then(status: 200, body: dataBody(userObject({'id': 'user-1'})));
+
+      await pubnub.dataSync
+          .setUser('user-1', UserUpdate(classVersion: 1), ifNoneMatch: '');
+    });
+
     test('rejects an empty id', () {
       expect(pubnub.dataSync.setUser('', UserUpdate(classVersion: 1)),
           throwsA(isA<InvariantException>()));
+    });
+
+    test('rejects an empty class name', () async {
+      await expectLater(
+          pubnub.dataSync
+              .setUser('user-1', UserUpdate(classVersion: 1, className: '')),
+          throwsA(isA<InvariantException>().having(
+              (e) => e.message, 'message', 'class name cannot be empty')));
     });
   });
 

@@ -143,13 +143,12 @@ void main() {
     var id = 'customer-70652';
     var payload = customerPayload(id, {'creditScore': 600, 'city': 'Mumbai'});
 
-    test('PUT full replace; id in the path, entityClass never in the body',
-        () async {
+    test('omits entityClass when className is not supplied', () async {
       when(
         method: 'PUT',
         path: dsPath('entities', id: id),
         headers: contentType(entityContentType),
-        absentHeaders: {'If-Match'},
+        absentHeaders: {'If-Match', 'If-None-Match'},
         body: dataBody({
           'entityClassVersion': 1,
           'status': 'inactive',
@@ -166,6 +165,44 @@ void main() {
       expect(result.entity.id, equals(id));
       expect(result.entity.status, equals('inactive'));
       expect(result.entity.entityClass, equals('Customer'));
+      expect(result.entity.payload, equals(payload));
+    });
+
+    test('sends creation identity and accepts 201', () async {
+      when(
+        method: 'PUT',
+        path: dsPath('entities', id: id),
+        headers: contentType(entityContentType),
+        absentHeaders: {'If-Match', 'If-None-Match'},
+        body: dataBody({
+          'entityClass': 'Customer',
+          'entityClassVersion': 1,
+          'entityClassLevel': 'SubKey',
+          'entityTtlSec': 86400,
+          'status': 'active',
+          'payload': payload,
+        }),
+      ).then(
+          status: 201,
+          body: dataBody(entityObject({
+            'id': id,
+            'status': 'active',
+            'payload': payload,
+          })));
+
+      var result = await pubnub.dataSync.setEntity(
+          id,
+          EntityUpdate(
+              classVersion: 1,
+              className: 'Customer',
+              classLevel: ClassLevel.subKey,
+              ttl: 86400,
+              status: 'active',
+              payload: payload));
+
+      expect(result.entity.id, equals(id));
+      expect(result.entity.entityClass, equals('Customer'));
+      expect(result.entity.status, equals('active'));
       expect(result.entity.payload, equals(payload));
     });
 
@@ -194,9 +231,42 @@ void main() {
           .setEntity(id, EntityUpdate(classVersion: 1), ifMatchesEtag: '');
     });
 
+    test('forwards ifNoneMatch as an If-None-Match header', () async {
+      when(
+        method: 'PUT',
+        path: dsPath('entities', id: id),
+        headers: contentType(entityContentType, ifNoneMatch: '*'),
+        absentHeaders: {'If-Match'},
+        body: dataBody({'entityClassVersion': 1}),
+      ).then(status: 201, body: dataBody(entityObject({'id': id})));
+
+      await pubnub.dataSync
+          .setEntity(id, EntityUpdate(classVersion: 1), ifNoneMatch: '*');
+    });
+
+    test('does not send an empty If-None-Match header', () async {
+      when(
+        method: 'PUT',
+        path: dsPath('entities', id: id),
+        absentHeaders: {'If-Match', 'If-None-Match'},
+        body: dataBody({'entityClassVersion': 1}),
+      ).then(status: 200, body: dataBody(entityObject({'id': id})));
+
+      await pubnub.dataSync
+          .setEntity(id, EntityUpdate(classVersion: 1), ifNoneMatch: '');
+    });
+
     test('rejects an empty id', () {
       expect(pubnub.dataSync.setEntity('', EntityUpdate(classVersion: 1)),
           throwsA(isA<InvariantException>()));
+    });
+
+    test('rejects an empty class name', () async {
+      await expectLater(
+          pubnub.dataSync
+              .setEntity(id, EntityUpdate(classVersion: 1, className: '')),
+          throwsA(isA<InvariantException>().having(
+              (e) => e.message, 'message', 'class name cannot be empty')));
     });
   });
 

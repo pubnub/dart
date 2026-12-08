@@ -56,6 +56,25 @@ void main() {
           pubnub.dataSync.getChannel(id), throwsDataSync('DS-0100'));
     });
 
+    test('set creates an absent channel with the default class', () async {
+      var id = freshId('dartchannel');
+      var created = (await pubnub.dataSync.setChannel(
+              id,
+              ChannelUpdate(
+                  classVersion: classVersion,
+                  status: 'active',
+                  payload: channelPayload())))
+          .channel;
+      cleanup.add(() => pubnub.dataSync.removeChannel(id));
+
+      expect(created.id, equals(id));
+      expect(created.entityClass, equals('Channel'));
+      expect(created.entityClassLevel, equals('Global'));
+      expect(created.entityClassVersion, equals(classVersion));
+      expect(created.status, equals('active'));
+      expectPayloadContains(created.payload, channelPayload());
+    });
+
     test('a stale eTag is rejected with DS-0300', () async {
       var id = freshId('dartchannel');
       await createChannel(pubnub, cleanup, id);

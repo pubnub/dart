@@ -68,9 +68,21 @@ class EntityInput {
       };
 }
 
-/// Properties that replace an existing entity in a `setEntity` call.
+/// Properties of a `setEntity` call.
 ///
-/// The entity class is immutable and is intentionally absent here.
+/// The call creates the entity when no live record exists at the path id,
+/// including an expired or deleted record, and replaces it when a live
+/// record exists. Properties omitted here are cleared on replacement. Use
+/// `updateEntity` for a partial change.
+///
+/// [className] is required to create an entity. On replacement, a supplied
+/// [className] and [classLevel] must match the stored identity, and omission
+/// makes no assertion. The identifier comes from the path.
+///
+/// [ttl] overrides the class time to live, in seconds, only when the call
+/// creates the entity. `0` expires that entity immediately. On replacement
+/// the server ignores a value in range and keeps the stored expiration.
+/// Leave it `null` to use the class time to live.
 ///
 /// {@category DataSync}
 class EntityUpdate {
@@ -80,16 +92,49 @@ class EntityUpdate {
   /// same value is addressed as `/entityClassVersion`.
   int classVersion;
 
+  /// Name of the entity class.
+  ///
+  /// Required when this call creates the entity. On replacement, a supplied
+  /// name must match the stored class, and omission makes no assertion.
+  /// Stored as `entityClass`.
+  String? className;
+
+  /// Class hierarchy level, to disambiguate classes with the same name
+  /// defined at different levels.
+  ///
+  /// Used with [className] on creation, and as an assertion of the stored
+  /// level on replacement. Omission makes no assertion. Stored as
+  /// `entityClassLevel`.
+  ClassLevel? classLevel;
+
+  /// Creation-time time to live, in seconds.
+  ///
+  /// Applies only when this call creates the entity. `0` expires the entity
+  /// immediately. On replacement the server ignores a value in range and
+  /// keeps the stored expiration. Leave this `null` to use the class time
+  /// to live. Stored as `entityTtlSec`.
+  int? ttl;
+
   /// Entity status.
   String? status;
 
   /// User defined properties of the entity.
   Map<String, dynamic>? payload;
 
-  EntityUpdate({required this.classVersion, this.status, this.payload});
+  EntityUpdate({
+    required this.classVersion,
+    this.className,
+    this.classLevel,
+    this.ttl,
+    this.status,
+    this.payload,
+  });
 
   Map<String, dynamic> toJson() => <String, dynamic>{
+        if (className != null) 'entityClass': className,
         'entityClassVersion': classVersion,
+        if (classLevel != null) 'entityClassLevel': classLevel!.value,
+        if (ttl != null) 'entityTtlSec': ttl,
         if (status != null) 'status': status,
         if (payload != null) 'payload': payload,
       };
@@ -328,11 +373,15 @@ class RelationshipInput {
       };
 }
 
-/// Properties that replace an existing relationship in a `setRelationship`
-/// call.
+/// Properties of a `setRelationship` call.
 ///
-/// The two related entities and the relationship class are immutable and
-/// cannot be changed.
+/// The call creates the relationship when no live record exists at the path
+/// id, including an expired or deleted record, and replaces it when a live
+/// record exists. Creation requires [className], [entityAId], and
+/// [entityBId]. On replacement those values must match the stored identity,
+/// and omission makes no assertion. A pair already stored under another id
+/// conflicts. Properties omitted here are cleared on replacement. Use
+/// `updateRelationship` for a partial change.
 ///
 /// {@category DataSync}
 class RelationshipUpdate {
@@ -343,15 +392,46 @@ class RelationshipUpdate {
   /// `/relationshipClassVersion`.
   int classVersion;
 
+  /// Name of the relationship class.
+  ///
+  /// Required when this call creates the relationship. On replacement, a
+  /// supplied name must match the stored class, and omission makes no
+  /// assertion. Stored as `relationshipClass`.
+  String? className;
+
+  /// Identifier of the first entity of the relationship.
+  ///
+  /// Required when this call creates the relationship. On replacement, a
+  /// supplied id must match the stored participant, and omission makes no
+  /// assertion.
+  String? entityAId;
+
+  /// Identifier of the second entity of the relationship.
+  ///
+  /// Required when this call creates the relationship. On replacement, a
+  /// supplied id must match the stored participant, and omission makes no
+  /// assertion.
+  String? entityBId;
+
   /// Relationship status.
   String? status;
 
   /// User defined properties of the relationship.
   Map<String, dynamic>? payload;
 
-  RelationshipUpdate({required this.classVersion, this.status, this.payload});
+  RelationshipUpdate({
+    required this.classVersion,
+    this.className,
+    this.entityAId,
+    this.entityBId,
+    this.status,
+    this.payload,
+  });
 
   Map<String, dynamic> toJson() => <String, dynamic>{
+        if (className != null) 'relationshipClass': className,
+        if (entityAId != null) 'entityAId': entityAId,
+        if (entityBId != null) 'entityBId': entityBId,
         'relationshipClassVersion': classVersion,
         if (status != null) 'status': status,
         if (payload != null) 'payload': payload,
@@ -500,9 +580,20 @@ class UserInput {
       };
 }
 
-/// Properties that replace an existing user in a `setUser` call.
+/// Properties of a `setUser` call.
 ///
-/// The entity class is immutable and is intentionally absent here.
+/// The call creates the user when no live record exists at the path id,
+/// including an expired or deleted record, and replaces it when a live
+/// record exists. An omitted [className] creates a Global `User`. An
+/// explicit class must be `User` or a subclass. On replacement, omission
+/// asserts no exact class, so a stored subclass stays eligible, and a
+/// supplied [className] and [classLevel] must match the stored identity.
+/// Properties omitted here are cleared on replacement. Use `updateUser` for
+/// a partial change.
+///
+/// [ttl] overrides the class time to live, in seconds, only when the call
+/// creates the user. `0` expires that user immediately. On replacement the
+/// server ignores a value in range and keeps the stored expiration.
 ///
 /// {@category DataSync}
 class UserUpdate {
@@ -512,16 +603,50 @@ class UserUpdate {
   /// value is addressed as `/entityClassVersion`.
   int classVersion;
 
+  /// Name of the entity class.
+  ///
+  /// When omitted on creation, the server uses Global `User`. An explicit
+  /// name must be `User` or a subclass. On replacement, omission asserts no
+  /// exact class, and a supplied name must match the stored class. Stored as
+  /// `entityClass`.
+  String? className;
+
+  /// Class hierarchy level, to disambiguate classes with the same name
+  /// defined at different levels.
+  ///
+  /// An omitted [className] defaults to Global on creation only. On
+  /// replacement, a supplied level must match the stored level, and omission
+  /// makes no assertion. Stored as `entityClassLevel`.
+  ClassLevel? classLevel;
+
+  /// Creation-time time to live, in seconds.
+  ///
+  /// Applies only when this call creates the user. `0` expires the user
+  /// immediately. On replacement the server ignores a value in range and
+  /// keeps the stored expiration. Leave this `null` to use the class time
+  /// to live. Stored as `entityTtlSec`.
+  int? ttl;
+
   /// User status.
   String? status;
 
   /// User defined properties of the user.
   Map<String, dynamic>? payload;
 
-  UserUpdate({required this.classVersion, this.status, this.payload});
+  UserUpdate({
+    required this.classVersion,
+    this.className,
+    this.classLevel,
+    this.ttl,
+    this.status,
+    this.payload,
+  });
 
   Map<String, dynamic> toJson() => <String, dynamic>{
+        if (className != null) 'entityClass': className,
         'entityClassVersion': classVersion,
+        if (classLevel != null) 'entityClassLevel': classLevel!.value,
+        if (ttl != null) 'entityTtlSec': ttl,
         if (status != null) 'status': status,
         if (payload != null) 'payload': payload,
       };
@@ -663,9 +788,20 @@ class ChannelInput {
       };
 }
 
-/// Properties that replace an existing channel in a `setChannel` call.
+/// Properties of a `setChannel` call.
 ///
-/// The entity class is immutable and is intentionally absent here.
+/// The call creates the channel when no live record exists at the path id,
+/// including an expired or deleted record, and replaces it when a live
+/// record exists. An omitted [className] creates a Global `Channel`. An
+/// explicit class must be `Channel` or a subclass. On replacement, omission
+/// asserts no exact class, so a stored subclass stays eligible, and a
+/// supplied [className] and [classLevel] must match the stored identity.
+/// Properties omitted here are cleared on replacement. Use `updateChannel`
+/// for a partial change.
+///
+/// [ttl] overrides the class time to live, in seconds, only when the call
+/// creates the channel. `0` expires that channel immediately. On replacement
+/// the server ignores a value in range and keeps the stored expiration.
 ///
 /// {@category DataSync}
 class ChannelUpdate {
@@ -675,16 +811,50 @@ class ChannelUpdate {
   /// same value is addressed as `/entityClassVersion`.
   int classVersion;
 
+  /// Name of the entity class.
+  ///
+  /// When omitted on creation, the server uses Global `Channel`. An explicit
+  /// name must be `Channel` or a subclass. On replacement, omission asserts
+  /// no exact class, and a supplied name must match the stored class. Stored
+  /// as `entityClass`.
+  String? className;
+
+  /// Class hierarchy level, to disambiguate classes with the same name
+  /// defined at different levels.
+  ///
+  /// An omitted [className] defaults to Global on creation only. On
+  /// replacement, a supplied level must match the stored level, and omission
+  /// makes no assertion. Stored as `entityClassLevel`.
+  ClassLevel? classLevel;
+
+  /// Creation-time time to live, in seconds.
+  ///
+  /// Applies only when this call creates the channel. `0` expires the
+  /// channel immediately. On replacement the server ignores a value in range
+  /// and keeps the stored expiration. Leave this `null` to use the class
+  /// time to live. Stored as `entityTtlSec`.
+  int? ttl;
+
   /// Channel status.
   String? status;
 
   /// User defined properties of the channel.
   Map<String, dynamic>? payload;
 
-  ChannelUpdate({required this.classVersion, this.status, this.payload});
+  ChannelUpdate({
+    required this.classVersion,
+    this.className,
+    this.classLevel,
+    this.ttl,
+    this.status,
+    this.payload,
+  });
 
   Map<String, dynamic> toJson() => <String, dynamic>{
+        if (className != null) 'entityClass': className,
         'entityClassVersion': classVersion,
+        if (classLevel != null) 'entityClassLevel': classLevel!.value,
+        if (ttl != null) 'entityTtlSec': ttl,
         if (status != null) 'status': status,
         if (payload != null) 'payload': payload,
       };
@@ -825,10 +995,15 @@ class MembershipInput {
       };
 }
 
-/// Properties that replace an existing membership in a `setMembership` call.
+/// Properties of a `setMembership` call.
 ///
-/// The channel, the user and the relationship class are immutable and cannot
-/// be changed.
+/// The call creates the membership when no live record exists at the path
+/// id, including an expired or deleted record, and replaces it when a live
+/// record exists. The class is Global `Membership`. Creation requires
+/// [channelId] and [userId]. On replacement a supplied channel or user must
+/// match the stored participants, and omission makes no assertion.
+/// Properties omitted here are cleared on replacement. Use
+/// `updateMembership` for a partial change.
 ///
 /// {@category DataSync}
 class MembershipUpdate {
@@ -839,15 +1014,37 @@ class MembershipUpdate {
   /// `/relationshipClassVersion`.
   int classVersion;
 
+  /// Identifier of the channel of the membership.
+  ///
+  /// Required when this call creates the membership. On replacement, a
+  /// supplied id must match the stored channel, and omission makes no
+  /// assertion.
+  String? channelId;
+
+  /// Identifier of the user of the membership.
+  ///
+  /// Required when this call creates the membership. On replacement, a
+  /// supplied id must match the stored user, and omission makes no
+  /// assertion.
+  String? userId;
+
   /// Membership status.
   String? status;
 
   /// User defined properties of the membership.
   Map<String, dynamic>? payload;
 
-  MembershipUpdate({required this.classVersion, this.status, this.payload});
+  MembershipUpdate({
+    required this.classVersion,
+    this.channelId,
+    this.userId,
+    this.status,
+    this.payload,
+  });
 
   Map<String, dynamic> toJson() => <String, dynamic>{
+        if (channelId != null) 'channelId': channelId,
+        if (userId != null) 'userId': userId,
         'relationshipClassVersion': classVersion,
         if (status != null) 'status': status,
         if (payload != null) 'payload': payload,
